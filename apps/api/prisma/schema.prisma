@@ -1,0 +1,273 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  STUDENT
+  FACULTY
+  DEPT_ADMIN
+  COLLEGE_ADMIN
+  CLUB_ADMIN
+  EVENT_ORGANIZER
+  PLACEMENT_ADMIN
+  ALUMNI
+  SUPER_ADMIN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum EventCategory {
+  COMPETITION
+  WORKSHOP
+  SEMINAR
+  CONFERENCE
+  CULTURAL
+  SPORTS
+  CLUB
+  ENTREPRENEURSHIP
+  TECHNICAL
+  PLACEMENT
+  ALUMNI
+}
+
+enum PlacementStatus {
+  ELIGIBLE
+  APPLIED
+  SHORTLISTED
+  INTERVIEWING
+  SELECTED
+  REJECTED
+}
+
+model Institution {
+  id        String   @id @default(uuid())
+  name      String
+  code      String   @unique
+  logoUrl   String?
+  website   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campuses    Campus[]
+  users       User[]
+  departments Department[]
+}
+
+model Campus {
+  id            String      @id @default(uuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  name          String
+  code          String
+  location      String
+  createdAt     DateTime    @default(now())
+
+  departments Department[]
+}
+
+model Department {
+  id            String      @id @default(uuid())
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  campusId      String
+  campus        Campus      @relation(fields: [campusId], references: [id])
+  name          String
+  code          String
+  hodName       String?
+  createdAt     DateTime    @default(now())
+
+  programs Program[]
+  subjects Subject[]
+  students StudentProfile[]
+  faculties FacultyProfile[]
+}
+
+model Program {
+  id            String     @id @default(uuid())
+  departmentId  String
+  department    Department @relation(fields: [departmentId], references: [id])
+  name          String
+  code          String
+  level         String // UG, PG, DIPLOMA, HIGHER_SECONDARY
+  durationYears Int
+  affiliation   String? // SPPU, DBATU, MET_AUTONOMOUS
+  createdAt     DateTime   @default(now())
+
+  students StudentProfile[]
+}
+
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  phone         String?
+  passwordHash  String
+  firstName     String
+  lastName      String
+  avatarUrl     String?
+  role          UserRole    @default(STUDENT)
+  institutionId String
+  institution   Institution @relation(fields: [institutionId], references: [id])
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  studentProfile StudentProfile?
+  facultyProfile FacultyProfile?
+}
+
+model StudentProfile {
+  id                String     @id @default(uuid())
+  userId            String     @unique
+  user              User       @relation(fields: [userId], references: [id])
+  studentId         String     @unique
+  departmentId      String
+  department        Department @relation(fields: [departmentId], references: [id])
+  programId         String
+  program           Program    @relation(fields: [programId], references: [id])
+  academicYear      String
+  semester          Int
+  division          String
+  batch             String?
+  cgpa              Float      @default(0.0)
+  overallAttendance Float      @default(0.0)
+  createdAt         DateTime   @default(now())
+}
+
+model FacultyProfile {
+  id             String     @id @default(uuid())
+  userId         String     @unique
+  user           User       @relation(fields: [userId], references: [id])
+  facultyId      String     @unique
+  designation    String
+  specialization String
+  departmentId   String
+  department     Department @relation(fields: [departmentId], references: [id])
+  createdAt      DateTime   @default(now())
+}
+
+model Subject {
+  id           String     @id @default(uuid())
+  code         String
+  name         String
+  credits      Int
+  semester     Int
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  facultyName  String
+  syllabusUrl  String?
+  createdAt    DateTime   @default(now())
+}
+
+model AttendanceSession {
+  id           String   @id @default(uuid())
+  subjectId    String
+  subjectName  String
+  facultyId    String
+  facultyName  String
+  date         DateTime
+  startTime    String
+  endTime      String
+  room         String
+  division     String
+  qrToken      String   @unique
+  expiresAt    DateTime
+  totalPresent Int      @default(0)
+  createdAt    DateTime @default(now())
+}
+
+model Announcement {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  category    String
+  priority    String
+  authorName  String
+  authorRole  String
+  targetScope String
+  createdAt   DateTime @default(now())
+}
+
+model CampusEvent {
+  id                   String        @id @default(uuid())
+  title                String
+  description          String
+  category             EventCategory
+  organizerName        String
+  date                 DateTime
+  startTime            String
+  endTime              String
+  venue                String
+  capacity             Int
+  registeredCount      Int           @default(0)
+  registrationDeadline DateTime
+  bannerUrl            String
+  createdAt            DateTime      @default(now())
+}
+
+model DigitalCertificate {
+  id              String   @id @default(uuid())
+  certificateId   String   @unique
+  recipientName   String
+  recipientEmail  String
+  recipientRole   String
+  eventName       String
+  category        String
+  issueDate       DateTime @default(now())
+  issuerName      String
+  issuerTitle     String
+  signatureHash   String
+  verificationUrl String
+}
+
+model Club {
+  id                 String   @id @default(uuid())
+  name               String
+  code               String   @unique
+  category           String
+  description        String
+  logoUrl            String
+  coverUrl           String
+  facultyCoordinator String
+  studentLead        String
+  memberCount        Int      @default(0)
+  createdAt          DateTime @default(now())
+}
+
+model PlacementDrive {
+  id                 String          @id @default(uuid())
+  companyName        String
+  companyLogo        String
+  role               String
+  packageLpa         String
+  location           String
+  minCgpa            Float
+  eligibleBranches   String[]
+  maxBacklogsAllowed Int             @default(0)
+  deadline           DateTime
+  interviewDates     String
+  appliedCount       Int             @default(0)
+  status             PlacementStatus @default(ELIGIBLE)
+  jobDescription     String
+  createdAt          DateTime        @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorName String
+  actorRole String
+  action    String
+  entity    String
+  entityId  String
+  ipAddress String
+  timestamp DateTime @default(now())
+}
